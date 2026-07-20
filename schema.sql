@@ -1,0 +1,15 @@
+CREATE DATABASE IF NOT EXISTS monthly_planner
+  DEFAULT CHARACTER SET utf8mb4
+  DEFAULT COLLATE utf8mb4_unicode_ci;
+
+USE monthly_planner;
+
+CREATE TABLE IF NOT EXISTS events (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(50) NOT NULL,
+  plan_date DATE NOT NULL,
+  plan_time TIME NOT NULL,
+  group_name VARCHAR(20) NOT NULL,
+  description VARCHAR(1000) DEFAULT '',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

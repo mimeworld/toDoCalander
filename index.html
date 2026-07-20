@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>월별 일정 관리</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Monthly Planner</p>
+          <h1>월별 일정 관리</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="secondary-button" id="openGroupManager" type="button">그룹 관리</button>
+          <button class="primary-button" id="openAddEvent" type="button">
+            <span aria-hidden="true">+</span>
+            일정 추가
+          </button>
+        </div>
+      </header>
+
+      <nav class="view-tabs" aria-label="보기 전환">
+        <button class="tab-button is-active" id="calendarTab" type="button">월별 달력</button>
+        <button class="tab-button" id="listTab" type="button">할 일 목록</button>
+      </nav>
+
+      <p class="sync-status" id="syncStatus"></p>
+
+      <section class="calendar-panel view-panel" id="calendarView" aria-label="월별 일정표">
+        <div class="calendar-toolbar">
+          <button class="icon-button" id="prevMonth" type="button" aria-label="이전 달">‹</button>
+          <button class="month-button" id="openMonthPicker" type="button">
+            <span id="monthLabel"></span>
+          </button>
+          <button class="icon-button" id="nextMonth" type="button" aria-label="다음 달">›</button>
+        </div>
+        <div class="weekday-row" aria-hidden="true">
+          <span>일</span>
+          <span>월</span>
+          <span>화</span>
+          <span>수</span>
+          <span>목</span>
+          <span>금</span>
+          <span>토</span>
+        </div>
+        <div class="calendar-grid" id="calendarGrid"></div>
+      </section>
+
+      <section class="list-panel view-panel" id="listView" aria-label="할 일 목록" hidden>
+        <div class="list-head">
+          <div>
+            <p class="eyebrow">All Tasks</p>
+            <h2>할 일 목록</h2>
+          </div>
+        </div>
+        <div class="todo-list" id="todoList"></div>
+      </section>
+    </main>
+
+    <dialog class="event-dialog" id="eventDialog">
+      <form id="eventForm" method="dialog">
+        <div class="dialog-head">
+          <div>
+            <p class="eyebrow">New Schedule</p>
+            <h3>일정 추가</h3>
+          </div>
+          <button class="ghost-button" id="closeDialog" type="button" aria-label="닫기">×</button>
+        </div>
+
+        <label>
+          일정 이름
+          <input id="eventTitle" name="title" type="text" maxlength="50" placeholder="예: 팀 미팅" required />
+          <span class="field-hint" id="eventTitleHint">50자 이내로 입력해주세요.</span>
+        </label>
+
+        <div class="field-row">
+          <label>
+            날짜
+            <input id="eventDate" name="date" type="date" required />
+          </label>
+          <label>
+            시간
+            <input id="eventTime" name="time" type="time" required />
+          </label>
+        </div>
+
+        <label>
+          그룹
+          <select id="eventGroup" name="group" required>
+          </select>
+        </label>
+
+        <label>
+          상세정보
+          <textarea id="eventDetails" name="details" rows="4" placeholder="필요한 메모를 적어주세요."></textarea>
+        </label>
+
+        <div class="dialog-actions">
+          <button class="secondary-button" id="cancelDialog" type="button">취소</button>
+          <button class="primary-button" type="submit">저장</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="event-dialog" id="groupDialog">
+      <form id="groupForm" method="dialog">
+        <div class="dialog-head">
+          <div>
+            <p class="eyebrow">Groups</p>
+            <h3>그룹 관리</h3>
+          </div>
+          <button class="ghost-button" id="closeGroupDialog" type="button" aria-label="닫기">×</button>
+        </div>
+
+        <div class="group-list" id="groupList"></div>
+
+        <div class="group-create">
+          <label>
+            그룹 이름
+            <input id="groupName" name="groupName" type="text" maxlength="20" placeholder="예: 프로젝트" required />
+            <span class="field-hint" id="groupNameHint">20자 이내로 입력해주세요.</span>
+          </label>
+          <label>
+            색상
+            <input id="groupColor" name="groupColor" type="color" value="#2563eb" required />
+          </label>
+          <button class="primary-button" type="submit">추가</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="event-dialog compact-dialog" id="monthDialog">
+      <form id="monthForm" method="dialog">
+        <div class="dialog-head">
+          <div>
+            <p class="eyebrow">Jump To</p>
+            <h3>월 이동</h3>
+          </div>
+          <button class="ghost-button" id="closeMonthDialog" type="button" aria-label="닫기">×</button>
+        </div>
+
+        <div class="field-row">
+          <label>
+            년도
+            <input id="jumpYear" name="year" type="number" min="1900" max="2100" required />
+          </label>
+          <label>
+            월
+            <select id="jumpMonth" name="month" required>
+              <option value="0">1월</option>
+              <option value="1">2월</option>
+              <option value="2">3월</option>
+              <option value="3">4월</option>
+              <option value="4">5월</option>
+              <option value="5">6월</option>
+              <option value="6">7월</option>
+              <option value="7">8월</option>
+              <option value="8">9월</option>
+              <option value="9">10월</option>
+              <option value="10">11월</option>
+              <option value="11">12월</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="secondary-button" id="cancelMonthDialog" type="button">취소</button>
+          <button class="primary-button" type="submit">이동</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="tooltip" id="eventTooltip" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
