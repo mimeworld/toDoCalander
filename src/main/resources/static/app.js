@@ -19,6 +19,10 @@ const eventTitleInput = document.querySelector("#eventTitle");
 const eventTitleHint = document.querySelector("#eventTitleHint");
 const eventDateInput = document.querySelector("#eventDate");
 const eventGroupInput = document.querySelector("#eventGroup");
+const eventTimeInput = document.querySelector("#eventTime");
+const eventDetailsInput = document.querySelector("#eventDetails");
+const eventDialogTitle = eventDialog.querySelector("h3");
+const eventSubmitButton = eventForm.querySelector('button[type="submit"]');
 const groupDialog = document.querySelector("#groupDialog");
 const groupForm = document.querySelector("#groupForm");
 const groupList = document.querySelector("#groupList");
@@ -53,6 +57,7 @@ const formatter = new Intl.DateTimeFormat("ko-KR", {
 let visibleDate = new Date();
 let events = [];
 let groups = loadGroups();
+let editingEventId = null;
 
 function loadGroups() {
   try {
@@ -138,6 +143,16 @@ async function updateEventGroup(event, groupName) {
     })
   });
   return normalizeEvent(saved);
+}
+
+async function updateEvent(id, payload) {
+  const saved = await requestJson(`${apiUrl}/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload)
+  });
+  const updated = normalizeEvent(saved);
+  events = events.map((event) => (event.id === id ? updated : event));
+  return updated;
 }
 
 async function removeEvent(id) {
@@ -230,6 +245,19 @@ function createEventElement(event) {
     await deleteEvent(event.id);
   });
 
+  item.tabIndex = 0;
+  item.setAttribute("role", "button");
+  item.setAttribute("aria-label", `${event.title} 일정 수정`);
+  item.addEventListener("click", (clickEvent) => {
+    if (!clickEvent.target.closest("button")) openEditDialog(event);
+  });
+  item.addEventListener("keydown", (keyEvent) => {
+    if (keyEvent.key === "Enter" || keyEvent.key === " ") {
+      keyEvent.preventDefault();
+      openEditDialog(event);
+    }
+  });
+
   item.addEventListener("mouseenter", () => showTooltip(event, item));
   item.addEventListener("mousemove", () => positionTooltip(item));
   item.addEventListener("mouseleave", hideTooltip);
@@ -296,9 +324,20 @@ function renderTodoList() {
       await deleteEvent(event.id);
     });
 
+    const editButton = document.createElement("button");
+    editButton.className = "edit-button";
+    editButton.type = "button";
+    editButton.textContent = "✎";
+    editButton.setAttribute("aria-label", `${event.title} 수정`);
+    editButton.addEventListener("click", () => openEditDialog(event));
+
+    const actions = document.createElement("div");
+    actions.className = "todo-actions";
+    actions.append(editButton, deleteButton);
+
     titleRow.append(title, groupBadge);
     main.append(titleRow, description);
-    item.append(date, time, main, deleteButton);
+    item.append(date, time, main, actions);
     todoList.append(item);
   });
 }
@@ -348,11 +387,28 @@ async function deleteEvent(id) {
 }
 
 function openDialog(dateKey = toDateKey(new Date())) {
+  editingEventId = null;
   eventForm.reset();
   renderGroupOptions();
   eventDateInput.value = dateKey;
+  eventDialogTitle.textContent = "일정 추가";
+  eventSubmitButton.textContent = "저장";
   eventDialog.showModal();
   document.querySelector("#eventTitle").focus();
+}
+
+function openEditDialog(event) {
+  editingEventId = event.id;
+  renderGroupOptions();
+  eventTitleInput.value = event.title;
+  eventDateInput.value = event.date;
+  eventTimeInput.value = event.time;
+  eventGroupInput.value = event.group;
+  eventDetailsInput.value = event.details;
+  eventDialogTitle.textContent = "일정 수정";
+  eventSubmitButton.textContent = "수정 저장";
+  eventDialog.showModal();
+  eventTitleInput.focus();
 }
 
 function closeDialog() {
@@ -423,9 +479,27 @@ function renderGroupList() {
     swatch.className = "group-swatch";
     swatch.style.setProperty("--group-color", group.color);
 
-    const name = document.createElement("span");
-    name.className = "group-name";
-    name.textContent = group.name;
+    const nameInput = document.createElement("input");
+    nameInput.className = "group-name-input";
+    nameInput.type = "text";
+    nameInput.value = group.name;
+    nameInput.maxLength = maxGroupNameLength;
+    nameInput.setAttribute("aria-label", `${group.name} 그룹 이름`);
+
+    const colorInput = document.createElement("input");
+    colorInput.className = "group-color-input";
+    colorInput.type = "color";
+    colorInput.value = group.color;
+    colorInput.setAttribute("aria-label", `${group.name} 그룹 색상`);
+
+    const saveButton = document.createElement("button");
+    saveButton.className = "edit-button";
+    saveButton.type = "button";
+    saveButton.textContent = "저장";
+    saveButton.setAttribute("aria-label", `${group.name} 그룹 변경 저장`);
+    saveButton.addEventListener("click", async () => {
+      await updateGroup(group.id, nameInput.value, colorInput.value);
+    });
 
     const deleteButton = document.createElement("button");
     deleteButton.className = "delete-button";
@@ -437,7 +511,7 @@ function renderGroupList() {
       await deleteGroup(group.id);
     });
 
-    item.append(swatch, name, deleteButton);
+    item.append(swatch, nameInput, colorInput, saveButton, deleteButton);
     groupList.append(item);
   });
 }
@@ -483,25 +557,60 @@ function addGroup(name, color) {
 
 async function deleteGroup(id) {
   if (groups.length <= 1) return;
-  const fallbackGroup = groups.find((group) => group.id !== id);
   const deletedGroup = groups.find((group) => group.id === id);
-  groups = groups.filter((group) => group.id !== id);
-
   const affectedEvents = events.filter((event) => event.group === deletedGroup?.name);
-  try {
-    const updatedEvents = await Promise.all(
-      affectedEvents.map((event) => updateEventGroup(event, fallbackGroup.name))
+  if (affectedEvents.length > 0) {
+    const confirmed = window.confirm(
+      `"${deletedGroup.name}" 그룹에는 ${affectedEvents.length}개의 일정이 있습니다.\n` +
+      "그룹을 삭제하면 해당 일정도 모두 삭제됩니다. 계속하시겠습니까?"
     );
-    events = events.map((event) => {
-      const updated = updatedEvents.find((item) => item.id === event.id);
-      return updated || event;
-    });
+    if (!confirmed) return;
+  }
+  try {
+    for (const event of affectedEvents) {
+      await removeEvent(event.id);
+    }
+    groups = groups.filter((group) => group.id !== id);
     saveGroups();
     renderGroupList();
     renderAll();
   } catch (error) {
-    groups.push(deletedGroup);
     syncStatus.textContent = "그룹을 삭제했지만 일정 그룹 변경을 저장하지 못했습니다.";
+  }
+}
+
+async function updateGroup(id, name, color) {
+  const group = groups.find((item) => item.id === id);
+  const trimmedName = name.trim();
+  if (!group || !trimmedName) return;
+  if (trimmedName.length > maxGroupNameLength) {
+    alert(`그룹 이름은 ${maxGroupNameLength}자 이내로 입력해주세요.`);
+    return;
+  }
+  const duplicate = groups.some(
+    (item) => item.id !== id && item.name.toLowerCase() === trimmedName.toLowerCase()
+  );
+  if (duplicate) {
+    alert("이미 있는 그룹 이름입니다.");
+    return;
+  }
+
+  const affectedEvents = events.filter((event) => event.group === group.name);
+  try {
+    const updatedEvents = trimmedName === group.name
+      ? []
+      : await Promise.all(affectedEvents.map((event) => updateEventGroup(event, trimmedName)));
+    if (updatedEvents.length > 0) {
+      events = events.map((event) => updatedEvents.find((updated) => updated.id === event.id) || event);
+    }
+    group.name = trimmedName;
+    group.color = color;
+    saveGroups();
+    renderGroupList();
+    renderAll();
+    syncStatus.textContent = "";
+  } catch (error) {
+    syncStatus.textContent = "그룹 이름 변경을 일정에 저장하지 못했습니다.";
   }
 }
 
@@ -561,13 +670,18 @@ eventForm.addEventListener("submit", async (event) => {
   }
 
   try {
-    await createEvent({
+    const payload = {
       name: title,
       plan_date: formData.get("date"),
       plan_time: formData.get("time"),
       group_name: formData.get("group"),
       description: formData.get("details").trim()
-    });
+    };
+    if (editingEventId === null) {
+      await createEvent(payload);
+    } else {
+      await updateEvent(editingEventId, payload);
+    }
     closeDialog();
     syncStatus.textContent = "";
     visibleDate = new Date(`${formData.get("date")}T00:00:00`);
